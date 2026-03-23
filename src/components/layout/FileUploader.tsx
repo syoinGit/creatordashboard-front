@@ -1,8 +1,13 @@
 import { useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, Dispatch, SetStateAction } from "react";
 import { uploadMediaAsset } from "../../api/mediaAssetApi";
+import type { Job } from "../../types/job";
 
-export default function FileUploader() {
+type Props = {
+  setJobs: Dispatch<SetStateAction<Job[]>>;
+};
+
+export default function FileUploader({ setJobs }: Props) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -21,8 +26,24 @@ export default function FileUploader() {
 
     try {
       setIsUploading(true);
+
       const result = await uploadMediaAsset(selectedFile);
-      setMessage(`アップロード成功: ${result.job_id ?? "job idなし"}`);
+
+      if (!result.job_id) {
+        throw new Error("job_id がありません");
+      }
+
+      // 仮のJobを追加（あとでポーリングで上書き）
+      setJobs((prev) => [
+        {
+          job_id: result.job_id,
+          file_name: selectedFile.name,
+          upload_status: "queued",
+        },
+        ...prev,
+      ]);
+
+      setMessage(`アップロード成功: ${result.job_id}`);
     } catch (error) {
       setMessage("アップロードに失敗しました。");
     } finally {
